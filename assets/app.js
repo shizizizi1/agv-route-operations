@@ -433,9 +433,14 @@
 
     document.querySelectorAll("[data-nav]").forEach(button => {
       button.addEventListener("click", () => {
-        if (button.dataset.nav !== "仿真总览") {
-          showToast(`${button.dataset.nav}将在后续版本接入`);
-        }
+        const view = button.dataset.nav;
+        document.querySelectorAll("[data-nav]").forEach(item => {
+          const active = item === button;
+          item.classList.toggle("active", active);
+          if (active) item.setAttribute("aria-current", "page");
+          else item.removeAttribute("aria-current");
+        });
+        window.dispatchEvent(new CustomEvent("app:view", { detail: { view } }));
       });
     });
 
