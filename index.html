@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="轨迹中控：一个受 openTCS 启发的厂内 AGV 路网与任务调度仿真演示。">
+  <meta name="theme-color" content="#071117">
+  <title>轨迹中控 · AGV 路线仿真</title>
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="轨迹中控首页">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span><strong>轨迹中控</strong><small>ROUTE OPERATIONS</small></span>
+      </a>
+      <nav class="nav" aria-label="主导航">
+        <button class="active" data-nav="仿真总览">仿真总览</button>
+        <button data-nav="路网编排">路网编排</button>
+        <button data-nav="任务计划">任务计划</button>
+        <button data-nav="实验对比">实验对比</button>
+      </nav>
+      <div class="top-right">
+        <span class="demo-badge">仿真演示</span>
+        <span class="divider" aria-hidden="true"></span>
+        <time class="clock" id="topClock">09:42:18</time>
+        <span class="avatar" aria-label="调度员">调</span>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="left-panel" aria-labelledby="fleetTitle">
+        <div class="panel-title">
+          <h2 id="fleetTitle">车队状态</h2>
+          <span>6 台在线</span>
+        </div>
+        <div class="fleet-summary">
+          <div class="fleet-big"><strong id="availability">83%</strong><span>可用率</span></div>
+          <div class="availability" aria-hidden="true"><i id="availabilityBar"></i></div>
+          <div class="fleet-meta"><span>运行 <b id="runningCount">4</b></span><span>待命 1</span><span>维护 1</span></div>
+        </div>
+        <div class="fleet-list" id="fleetList"></div>
+        <p class="side-note">车辆位置与任务状态来自演示场景，<br>用于展示路网回放和调度交互。</p>
+      </aside>
+
+      <section class="map-area" aria-labelledby="mapTitle">
+        <div class="map-head">
+          <div>
+            <h1 id="mapTitle">厂区调度态势</h1>
+            <p><span>A 区</span> · <span id="mapTime">09:42</span> 快照 · 路网负载正常</p>
+          </div>
+          <div class="map-tools" aria-label="地图图层">
+            <button class="active" data-layer="routes">路线</button>
+            <button class="active" data-layer="equipment">设备</button>
+            <button class="active" data-layer="events">事件</button>
+            <button class="icon-button" id="centerBtn" aria-label="定位选中车辆" title="定位选中车辆">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="5"></circle><path d="M10 2v3M10 15v3M2 10h3M15 10h3"></path></svg>
+            </button>
+            <button class="icon-button" id="fullscreenBtn" aria-label="全屏查看地图" title="全屏查看地图">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 3H3v4M13 3h4v4M3 13v4h4M17 13v4h-4"></path></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="map-shell" id="mapShell">
+          <div class="map-status"><i></i><span>仿真时钟运行中</span></div>
+          <svg class="map-svg" viewBox="0 0 860 620" role="img" aria-label="厂区 AGV 路网与车辆位置示意图">
+            <defs>
+              <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse">
+                <path d="M32 0H0V32" class="grid-line" fill="none"></path>
+              </pattern>
+              <filter id="routeGlow" x="-50%" y="-50%" width="200%" height="200%">
+                <feGaussianBlur stdDeviation="3" result="blur"></feGaussianBlur>
+                <feMerge><feMergeNode in="blur"></feMergeNode><feMergeNode in="SourceGraphic"></feMergeNode></feMerge>
+              </filter>
+            </defs>
+
+            <rect width="860" height="620" fill="url(#grid)"></rect>
+
+            <g class="zone-layer" aria-hidden="true">
+              <rect x="58" y="68" width="222" height="146" class="zone"></rect>
+              <rect x="58" y="246" width="222" height="144" class="zone"></rect>
+              <rect x="334" y="68" width="238" height="126" class="zone"></rect>
+              <rect x="334" y="226" width="238" height="196" class="zone"></rect>
+              <rect x="626" y="68" width="176" height="122" class="zone"></rect>
+              <rect x="626" y="228" width="176" height="132" class="zone"></rect>
+              <rect x="332" y="458" width="470" height="102" class="zone"></rect>
+              <text x="78" y="94" class="zone-label">原料库</text>
+              <text x="78" y="272" class="zone-label">拣选 A</text>
+              <text x="354" y="94" class="zone-label">装配区</text>
+              <text x="354" y="252" class="zone-label">缓存区</text>
+              <text x="648" y="94" class="zone-label">质检</text>
+              <text x="648" y="254" class="zone-label">充电位</text>
+              <text x="352" y="486" class="zone-label">出库月台</text>
+            </g>
+
+            <g class="road-layer" aria-hidden="true">
+              <path d="M94 190H280V220H330V280H610V210H690V150" class="road-base"></path>
+              <path d="M94 190H280V220H330V280H610V210H690V150" class="road"></path>
+              <path d="M164 100V300H300V408H410V510H760V300" class="road-base"></path>
+              <path d="M164 100V300H300V408H410V510H760V300" class="road"></path>
+              <path d="M458 118V220H610" class="road-base"></path>
+              <path d="M458 118V220H610" class="road"></path>
+              <path d="M705 82V350H620V458" class="road-base"></path>
+              <path d="M705 82V350H620V458" class="road"></path>
+            </g>
+
+            <g class="route-layer" id="routeLayer" aria-hidden="true">
+              <path id="route-agv-07" d="M164 100V300H300V408H410V510H760V300" class="vehicle-route"></path>
+              <path id="route-agv-03" d="M458 118V220H610V280H690V210" class="vehicle-route"></path>
+              <path id="route-agv-09" d="M94 190H280V220H330V280H610" class="vehicle-route"></path>
+              <path id="route-agv-15" d="M760 510H410V408H300V300H164" class="vehicle-route"></path>
+            </g>
+
+            <g class="equipment-layer" id="equipmentLayer" aria-hidden="true">
+              <g transform="translate(690 150)">
+                <circle r="8" class="equipment-node"></circle>
+                <path d="M-3-6h6v12h-6zM-1-4h2v2M-1 1h2v2" class="equipment-symbol"></path>
+              </g>
+              <g transform="translate(410 408)">
+                <rect x="-11" y="-11" width="22" height="22" class="equipment-node-square"></rect>
+                <path d="M-4 4V-4H4V4Z" class="equipment-symbol"></path>
+              </g>
+              <g transform="translate(610 280)">
+                <rect x="-8" y="-8" width="16" height="16" class="equipment-node-square"></rect>
+              </g>
+              <text x="706" y="145" class="map-label">充电位 C2</text>
+              <text x="425" y="415" class="map-label">缓存交汇</text>
+              <text x="628" y="286" class="map-label">质检口</text>
+            </g>
+
+            <g class="event-layer" id="eventLayer">
+              <g class="conflict" id="conflictMarker" transform="translate(330 280)">
+                <circle r="22" class="conflict-ring"></circle>
+                <circle r="5" class="conflict-core"></circle>
+                <g class="conflict-card" transform="translate(24 -54)">
+                  <rect width="182" height="54" rx="3"></rect>
+                  <text x="12" y="20">A3 会车等待</text>
+                  <text x="12" y="39">预计放行 12 秒 · AGV-09</text>
+                </g>
+              </g>
+              <g class="station-marker" transform="translate(164 100)">
+                <circle r="5"></circle><text x="10" y="4">原料库</text>
+              </g>
+              <g class="station-marker" transform="translate(760 510)">
+                <circle r="5"></circle><text x="-54" y="22">出库月台</text>
+              </g>
+            </g>
+
+            <g id="vehicleLayer"></g>
+          </svg>
+
+          <div class="map-metrics">
+            <div><strong id="selectedDistance">42.8 m</strong><span>剩余路程</span></div>
+            <div><strong id="selectedSpeed">1.6 m/s</strong><span>当前速度</span></div>
+            <div><strong id="selectedEta">18 s</strong><span>预计到达</span></div>
+          </div>
+        </div>
+      </section>
+
+      <aside class="task-panel" aria-labelledby="taskTitle">
+        <div class="panel-title">
+          <h2 id="taskTitle">任务队列</h2>
+          <span>按优先级排序</span>
+        </div>
+        <div class="task-summary">
+          <div class="task-kpi"><strong id="kpiRunning">4</strong><span>运行中</span></div>
+          <div class="task-kpi"><strong id="kpiWaiting">2</strong><span>等待执行</span></div>
+          <div class="task-kpi danger"><strong id="kpiIssue">1</strong><span>需要处理</span></div>
+        </div>
+        <div class="task-tabs" role="tablist" aria-label="任务筛选">
+          <button class="active" role="tab" aria-selected="true" data-filter="all">全部任务</button>
+          <button role="tab" aria-selected="false" data-filter="issue">仅异常</button>
+          <button role="tab" aria-selected="false" data-filter="done">已完成</button>
+        </div>
+        <div class="task-list" id="taskList"></div>
+      </aside>
+    </div>
+
+    <section class="timeline" aria-label="仿真时间轴">
+      <div class="sim-control">
+        <div class="sim-control-top">
+          <button class="play" id="playBtn" aria-label="暂停仿真" title="暂停仿真">
+            <span id="playIcon">Ⅱ</span>
+          </button>
+          <button class="control-button" id="stepBtn" aria-label="前进一分钟" title="前进一分钟">+1m</button>
+          <button class="control-button" id="resetBtn" aria-label="重置仿真" title="重置仿真">
+            <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 8a6 6 0 1 1 1 7M4 8V3M4 8h5"></path></svg>
+          </button>
+          <button class="speed" id="speedBtn" aria-label="切换仿真速度" title="切换仿真速度">1.0x</button>
+        </div>
+        <div class="sim-time"><strong id="simTime">42:18</strong><span>已模拟 / 共 04:00:00</span></div>
+      </div>
+      <div class="timeline-main">
+        <div class="timeline-head"><span>事件时间带</span><span>点击时间轴定位回放</span></div>
+        <div class="timeline-track" id="timelineTrack">
+          <span class="hour" style="left:0%">09:00</span>
+          <span class="hour" style="left:25%">10:00</span>
+          <span class="hour" style="left:50%">11:00</span>
+          <span class="hour" style="left:75%">12:00</span>
+          <span class="hour end">13:00</span>
+          <button class="event" style="left:16%" data-seek="16" title="任务批次开始" aria-label="定位到任务批次开始"></button>
+          <button class="event amber" style="left:30%" data-seek="30" title="A3 通道等待" aria-label="定位到 A3 通道等待"></button>
+          <button class="event" style="left:37%" data-seek="37" title="缓存区任务恢复" aria-label="定位到缓存区任务恢复"></button>
+          <button class="event red" style="left:56%" data-seek="56" title="路线阻塞" aria-label="定位到路线阻塞"></button>
+          <button class="event" style="left:64%" data-seek="64" title="月台出库" aria-label="定位到月台出库"></button>
+          <div class="playhead" id="playhead" style="left:17.6%"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <noscript>此演示需要启用 JavaScript。</noscript>
+  <script src="assets/app.js"></script>
+</body>
+</html>
